@@ -48,6 +48,28 @@
   .atl-carte .leaflet-control-attribution a { color: var(--color-accent); }
 }
 
+/* Noms de régions, départements et villes (placés par placementLibelles.js : tailles à garder identiques) */
+.atl-libelle-conteneur { background: none; border: 0; display: grid; place-items: center; }
+.atl-libelle {
+  font-family: var(--font-sans); line-height: 1; white-space: nowrap;
+  color: #fff;
+  /* halo doux plutôt qu'un contour : lisible sur les photos sans effet « autocollant » */
+  text-shadow: 0 0 2px rgba(0, 0, 0, .7), 0 0 6px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .45);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+  animation: atl-libelle-apparition 240ms ease-out both;
+}
+.atl-libelle--region { font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em; color: rgba(255, 255, 255, .85); }
+.atl-libelle--departement { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: rgba(255, 255, 255, .8); }
+.atl-libelle--grande { font-size: 17px; font-weight: 700; }
+.atl-libelle--moyenne { font-size: 14px; font-weight: 600; }
+.atl-libelle--commune { font-size: 13px; font-weight: 600; }
+/* Plan : encre sur halo « papier » (les jetons s'inversent en thème sombre) */
+.atl-carte--plan .atl-libelle {
+  color: var(--color-ink-muted);
+  text-shadow: 0 0 2px var(--color-paper-50), 0 0 4px var(--color-paper-50), 0 0 6px var(--color-paper-50);
+}
+@keyframes atl-libelle-apparition { from { opacity: 0; } to { opacity: 1; } }
+
 /* Tracé du circuit : pointillés garance */
 .atl-trace { stroke: var(--color-accent); }
 
@@ -60,7 +82,6 @@
   display: inline-grid; place-items: center; cursor: pointer;
 }
 .atl-groupe--grand { min-width: 48px; height: 48px; font-size: 15px; }
-
 /* Position de la personne (« Autour de moi ») */
 .atl-precision { stroke: var(--color-focus); fill: var(--color-focus); fill-opacity: .1; }
 .atl-position { background: none; border: 0; }
@@ -119,6 +140,7 @@
 .atl-carte .leaflet-control-attribution { font-size: 11px; }
 
 @media (prefers-reduced-motion: reduce) {
+  .atl-libelle { animation: none; }
   .atl-controles { transition: none; }
   .atl-controle-rond[aria-busy="true"] { animation: none; }
 }

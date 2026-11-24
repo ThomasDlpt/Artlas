@@ -11,6 +11,8 @@ import java.util.List;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 @Repository 
 public interface LieuRepository extends JpaRepository<Lieu, String>{
@@ -31,9 +33,30 @@ public interface LieuRepository extends JpaRepository<Lieu, String>{
     default Lieu trouverParId(String id){
         return findById(id).orElse(null);
     }
+    // présélection en SQL (département, sinon texte), puis filtreOk applique tout le filtre
     default List<Lieu> trouverParFiltre( FiltreRecherche filtre){
-        return findAll().stream().filter(l -> filtreOk(l, filtre)).toList();
+        List<Lieu> candidats;
+        if (filtre != null && filtre.getCodeDepartment() != null) {
+            candidats = trouverParCodeDepartement(filtre.getCodeDepartment());
+        } else if (filtre != null && filtre.getTexte() != null) {
+            candidats = trouverParNomContenant(filtre.getTexte());
+        } else {
+            candidats = findAll();
+        }
+        return candidats.stream().filter(l -> filtreOk(l, filtre)).toList();
     }
+
+    @Query("select l from Lieu l where l.adresse.commune.departement.code = :code")
+    List<Lieu> trouverParCodeDepartement(@Param("code") String code);
+
+    // Sans tenir compte de la casse, quelle que soit la locale de la base : voir MotifTexte
+    default List<Lieu> trouverParNomContenant(String texte) {
+        return findAllById(idsParNomCorrespondant(MotifTexte.regexContient(texte)));
+    }
+
+    @Query(value = "select id from lieu_basilic where nom ~ :regex union all select id from lieu_datatourisme where nom ~ :regex",
+           nativeQuery = true)
+    List<String> idsParNomCorrespondant(@Param("regex") String regex);
 
 
     default List<Lieu> trouverParDepartement(String code){
@@ -44,8 +67,13 @@ public interface LieuRepository extends JpaRepository<Lieu, String>{
         return findAll().stream().filter(l -> l.getType() == type).toList();
     }
 
+    // la zone est filtrée en SQL : charger toute la table à chaque déplacement de la carte prenait plus d'une minute
+    @Query("select l from Lieu l where l.adresse.latitude between :latMin and :latMax and l.adresse.longitude between :lonMin and :lonMax")
+    List<Lieu> trouverEntre(@Param("latMin") double latMin, @Param("latMax") double latMax,
+                            @Param("lonMin") double lonMin, @Param("lonMax") double lonMax);
+
     default List<Lieu> trouverDansZone(Bbox zone, FiltreRecherche filtre){
-        return findAll().stream()
+        return trouverEntre(zone.getLatMin(), zone.getLatMax(), zone.getLonMin(), zone.getLonMax()).stream()
             .filter(l -> l.getAdresse() != null)
             .filter(l -> zone.contient(l.getAdresse().getLatitude(), l.getAdresse().getLongitude()) && filtreOk(l, filtre))
             .toList();

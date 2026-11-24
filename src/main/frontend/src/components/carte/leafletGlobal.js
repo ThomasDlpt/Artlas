@@ -1,5 +1,5 @@
-// leaflet.markercluster s'attend à trouver Leaflet dans la variable globale `L`.
-// Ce module est importé AVANT 'leaflet.markercluster' pour la lui fournir.
+// Leaflet exposé aussi dans la variable globale `L`, pour les extensions Leaflet qui la cherchent.
+// (Il servait à leaflet.markercluster, retiré : la carte désencombre elle-même ses marqueurs.)
 import L from 'leaflet'
 
 window.L = L

@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -49,6 +50,20 @@ public class AccesDonneesTest {
         when(lieuRepo.findById(anyString())).thenAnswer(inv -> {
             String id = inv.getArgument(0);
             return baseLieux.stream().filter(l -> id.equals(l.getId())).findFirst();
+        });
+        // requêtes @Query : simulées sur la même liste
+        when(lieuRepo.trouverEntre(anyDouble(), anyDouble(), anyDouble(), anyDouble())).thenAnswer(inv -> {
+            double latMin = inv.getArgument(0), latMax = inv.getArgument(1), lonMin = inv.getArgument(2), lonMax = inv.getArgument(3);
+            return baseLieux.stream().filter(l -> l.getAdresse().getLatitude() >= latMin && l.getAdresse().getLatitude() <= latMax
+                    && l.getAdresse().getLongitude() >= lonMin && l.getAdresse().getLongitude() <= lonMax).toList();
+        });
+        when(lieuRepo.trouverParCodeDepartement(anyString())).thenAnswer(inv -> {
+            String code = inv.getArgument(0);
+            return baseLieux.stream().filter(l -> code.equals(l.getAdresse().getCommune().getDepartement().getCode())).toList();
+        });
+        when(lieuRepo.trouverParNomContenant(anyString())).thenAnswer(inv -> {
+            String texte = ((String) inv.getArgument(0)).toLowerCase();
+            return baseLieux.stream().filter(l -> l.getNom().toLowerCase().contains(texte)).toList();
         });
         baseCommunes = new ArrayList<>();
         communeRepo = mock(CommuneRepository.class, Answers.CALLS_REAL_METHODS);

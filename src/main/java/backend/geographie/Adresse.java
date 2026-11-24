@@ -59,6 +59,14 @@ public class Adresse {
     }
 
     /**
+     * Faux si latitude ou longitude vaut exactement 0 : les importeurs y mettent 0.0 quand la coordonnée manque
+     * (même règle que pointValide côté frontend, aucun lieu réel n'a une coordonnée à 0 pile).
+     */
+    public boolean positionConnue() {
+        return latitude != 0 && longitude != 0;
+    }
+
+    /**
      * Distance à vol d'oiseau (formule de Haversine) vers une autre adresse, en kilomètres.
      */
     public double distanceKm(Adresse autre) {

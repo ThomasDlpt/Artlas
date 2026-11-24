@@ -7,6 +7,9 @@ import backend.lieu.Lieu;
 
 import java.util.List;
 
+import org.springframework.stereotype.Service;
+
+@Service
 public class LieuService  {
     private final LieuRepository repo;
 

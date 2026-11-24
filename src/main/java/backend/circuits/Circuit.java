@@ -160,11 +160,7 @@ public class Circuit {
         for (int i = 0; i < etapes.size(); i++) {
             dureeVisites += etapes.get(i).getDureeVisiteMin();
             if (i > 0) {
-                Adresse precedente = etapes.get(i - 1).getLieu().getAdresse();
-                Adresse courante = etapes.get(i).getLieu().getAdresse();
-                if (precedente != null && courante != null) {
-                    distance += precedente.distanceKm(courante);
-                }
+                distance += distanceTroncon(etapes.get(i - 1).getLieu().getAdresse(), etapes.get(i).getLieu().getAdresse());
             }
         }
         this.distanceKm = distance;
@@ -176,6 +172,17 @@ public class Circuit {
         } else {
             this.communeDepart = etapes.get(0).getLieu().getAdresse().getCommune();
         }
+    }
+
+    /**
+     * Distance à vol d'oiseau entre deux étapes consécutives, ou 0 si l'une n'a pas de position connue
+     * (sans adresse, ou coordonnées à 0 : sinon des milliers de km vers le golfe de Guinée).
+     */
+    public static double distanceTroncon(Adresse depart, Adresse arrivee) {
+        if (depart == null || arrivee == null || !depart.positionConnue() || !arrivee.positionConnue()) {
+            return 0;
+        }
+        return depart.distanceKm(arrivee);
     }
 
     /** Un circuit est valide (enregistrable) s'il contient au moins 2 étapes. */
@@ -205,6 +212,11 @@ public class Circuit {
         for (int i = 0; i < etapes.size(); i++) {
             etapes.get(i).setNumOrdre(i + 1);
         }
+    }
+
+    /** Tire un nouveau code de partage : seulement avant le premier enregistrement, si le code tiré est déjà pris. */
+    void changerCodePartage() {
+        this.codePartage = genererCodePartage();
     }
 
     private static String genererCodePartage() {

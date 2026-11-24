@@ -250,6 +250,17 @@ class CircuitTest {
     }
 
     @Test
+    void testRecalculer_coordonneesA0_ignoreLaDistance() {
+        // les importeurs mettent 0.0 quand la position manque : pas de trajet vers le golfe de Guinée
+        Lieu sansPosition = creerLieu("L8", "Sans position", new Commune("35238", "Rennes"), 0.0, 0.0);
+        circuit.ajouterEtape(lieuRennes, 10);
+        circuit.ajouterEtape(sansPosition, 20);
+        circuit.ajouterEtape(lieuRennes2, 30);
+        assertEquals(0.0, circuit.getDistanceKm());
+        assertEquals(60, circuit.getDureeMinutes());
+    }
+
+    @Test
     void testCommuneDepart_estCelleDeLaPremiereEtape() {
         circuit.ajouterEtape(lieuRennes, 30);
         circuit.ajouterEtape(lieuNantes, 30);

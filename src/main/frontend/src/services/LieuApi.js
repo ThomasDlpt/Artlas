@@ -55,9 +55,43 @@ export async function rechercherDansZone(bbox, filtre) {
     return LIEUX_FICTIFS.filter((l) => {
       const { latitude: lat, longitude: lon } = l.adresse
       return lat >= bbox.latMin && lat <= bbox.latMax && lon >= bbox.lonMin && lon <= bbox.lonMax && correspond(l, filtre)
-    })
+    }).map((l) => ({ ...l, importance: importanceFictive(l) }))
   }
   return get('/lieux/zone', { ...bbox, ...filtre })
+}
+
+// ---------- Simulation de la sélection du serveur (SelectionLieuxService, Importance) ----------
+const TAILLE_CASE_PX = 48
+const POIDS_TYPE = { MUSEE: 50, THEATRE: 45, LIEU_EXPOSITION: 40, CINEMA: 35, MONUMENT: 25, BIBLIOTHEQUE: 15, AUTRE: 10 }
+const importanceFictive = (l) =>
+  (POIDS_TYPE[l.type] ?? 10) + (l.labels?.includes('Musée de France') ? 20 : 0) +
+  (l.description ? 10 : 0) + (l.siteWeb ? 5 : 0) + (l.photo ? 5 : 0)
+
+// Le plus important de chaque case d'environ 48 px à l'écran
+function selectionFictive(lieux, bbox, zoom) {
+  const pasLon = (TAILLE_CASE_PX * 360) / (256 * 2 ** zoom)
+  const pasLat = pasLon * Math.cos((((bbox.latMin + bbox.latMax) / 2) * Math.PI) / 180)
+  const cases = new Map()
+  lieux.forEach((lieu) => {
+    const l = { ...lieu, importance: importanceFictive(lieu) }
+    const cle = `${Math.floor(l.adresse.latitude / pasLat)}:${Math.floor(l.adresse.longitude / pasLon)}`
+    const deja = cases.get(cle)
+    if (!deja || l.importance > deja.importance) cases.set(cle, l)
+  })
+  return [...cases.values()]
+}
+
+/** Carte dézoomée : le lieu le plus important de chaque petite case de la zone. */
+export async function selectionnerDansZone(bbox, zoom, filtre) {
+  if (MOCK) {
+    await attendre(150)
+    const dansZone = LIEUX_FICTIFS.filter((l) => {
+      const { latitude: lat, longitude: lon } = l.adresse
+      return lat >= bbox.latMin && lat <= bbox.latMax && lon >= bbox.lonMin && lon <= bbox.lonMax && correspond(l, filtre)
+    })
+    return selectionFictive(dansZone, bbox, zoom)
+  }
+  return get('/lieux/selection', { ...bbox, zoom, ...filtre })
 }
 
 export async function selectionner(idLieu) {

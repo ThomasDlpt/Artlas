@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import CarteLeaflet from '../components/carte/CarteLeaflet.jsx'
 import BarreRecherche from '../components/recherche/BarreRecherche.jsx'
@@ -24,9 +24,23 @@ import './PageCarte.css'
  * barre d'onglets Carte / Liste / Circuit (les panneaux deviennent des écrans plein écran).
  */
 export default function PageCarte() {
-  const { filtre, filtreValide, departements, resultats, chargement, erreur, tropLarge, modifierFiltre, reinitialiser, surDeplacementCarte, reessayer } = useLieux()
+  const { filtre, filtreValide, filtreActif, departements, resultats, chargement, erreur, tropLarge, modifierFiltre, reinitialiser, surDeplacementCarte, reessayer } = useLieux()
   const fiche = useFicheLieu()
   const { etapes, numeroEtape, calcul } = useCircuit()
+  // Les étapes du circuit et le lieu ouvert restent sur la carte même absents des résultats
+  // (carte dézoomée : le serveur ne renvoie que le lieu le plus important de chaque case)
+  const lieuOuvert = fiche.lieu?.id === fiche.idLieu ? fiche.lieu : null
+  const lieuxCarte = useMemo(() => {
+    const ids = new Set(resultats.map((l) => l.id))
+    const ajouts = []
+    ;[...etapes.map((e) => e.lieu), lieuOuvert].forEach((l) => {
+      if (l && !ids.has(l.id)) {
+        ids.add(l.id)
+        ajouts.push(l)
+      }
+    })
+    return ajouts.length ? [...resultats, ...ajouts] : resultats
+  }, [resultats, etapes, lieuOuvert])
   const [idSurvole, setIdSurvole] = useState(null)
   const mobile = useMobile()
   const location = useLocation()
@@ -44,7 +58,8 @@ export default function PageCarte() {
   return (
     <main className={'page-carte' + (fiche.idLieu ? ' page-carte--fiche' : '') + (mobile ? ' page-carte--mobile' : '')}>
       <CarteLeaflet
-        lieux={resultats}
+        lieux={lieuxCarte}
+        filtreActif={filtreActif}
         idSelectionne={fiche.idLieu}
         idSurvole={idSurvole}
         numeroEtape={numeroEtape}
@@ -54,7 +69,7 @@ export default function PageCarte() {
         surSurvolLieu={setIdSurvole}
       />
 
-      {tropLarge && <p className="page-carte__conseil" role="status">Zoomez pour voir les lieux de cette zone</p>}
+      {tropLarge && <p className="page-carte__conseil" role="status">Lieux principaux · zoomez pour voir tous les lieux</p>}
 
       {!mobile && <button type="button" className="page-carte__compte" aria-disabled="true" aria-label="Mon compte, bientôt disponible" title="Mon compte · bientôt">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -25,6 +25,9 @@ public interface CircuitRepository extends JpaRepository<Circuit, String>{
     }
     
 
+    // requête SQL directe : trouverParCodePartage charge tous les circuits
+    boolean existsByCodePartage(String codePartage);
+
     default boolean supprimer(Circuit circuit){
         if (circuit == null || circuit.getId() == null || trouverParCodePartage(circuit.getCodePartage()) == null) {
             return false;

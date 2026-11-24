@@ -19,6 +19,7 @@ public class JournalSynchro {
     @Enumerated(EnumType.STRING)
     private StatutSynchro statut;
     @ElementCollection(fetch = FetchType.EAGER)
+    @Column(length = SchemaJournalSynchro.LONGUEUR_ERREUR) // base existante : élargie au démarrage par SchemaJournalSynchro
     private List<String> erreurs;
 
     public JournalSynchro() {

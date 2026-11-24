@@ -22,6 +22,8 @@ public abstract class Lieu {
     @Column(columnDefinition = "TEXT")
     private String photo;
     @ElementCollection(fetch = FetchType.EAGER)// [0..1]
+    // sans index sur lieu_id, chaque lecture d'un lieu parcourt toute la table (synchro Basilic : des heures)
+    @CollectionTable(name = "lieu_labels", indexes = @Index(name = "idx_lieu_labels_lieu_id", columnList = "lieu_id"))
     @Column(length = 1000)
     private List<String> labels;
     private LocalDate dateMiseAJour;
