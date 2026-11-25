@@ -11,7 +11,9 @@ import backend.accesdonnees.LieuRepository;
 import backend.lieu.Lieu;
 
 /**
- * Calcul, sauvegarde, modification et partage des circuits.
+ * Calcul, sauvegarde et partage des circuits.
+ * Pas de modification : le code de partage donne accès au circuit, une modification par lien l'exposerait
+ * à tous ceux qui l'ont reçu (« Dupliquer et modifier » crée un nouveau circuit).
  * Les calculs (distance, durées, commune de départ) restent dans Circuit : ce service ne fait que l'assembler.
  */
 @Service
@@ -54,23 +56,6 @@ public class CircuitService {
             }
             circuit.changerCodePartage();
         }
-        return circuitRepo.save(circuit);
-    }
-
-    /** Remplace le nom, la description et les étapes d'un circuit existant ; le code de partage ne change pas. Null si l'id est inconnu. */
-    @Transactional
-    public Circuit modifier(String id, String nom, String description, List<EtapeDemandee> etapes) {
-        Circuit circuit = circuitRepo.findById(id).orElse(null);
-        if (circuit == null) {
-            return null;
-        }
-        circuit.setNom(nomOuDefaut(nom));
-        circuit.setDescription(description);
-        while (circuit.getNbEtapes() > 0) {
-            circuit.retirerEtape(circuit.getNbEtapes());
-        }
-        remplirEtapes(circuit, etapes);
-        verifierValide(circuit);
         return circuitRepo.save(circuit);
     }
 

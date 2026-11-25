@@ -18,11 +18,15 @@ import backend.recherche.Bbox;
 import backend.recherche.FiltreRecherche;
 
 /**
- * API REST des lieux (consommée par LieuApi.rechercher, rechercherDansZone et selectionner du frontend).
+ * API REST des lieux (consommée par LieuApi.rechercherDansZone, selectionnerDansZone et selectionner du frontend).
+ * Aucune route ne renvoie toute la table (plus d'une minute) : la zone demandée est bornée, la carte dézoomée passe par /selection.
  */
 @RestController
 @RequestMapping("/api/lieux")
 public class LieuController {
+    /** Côté maximal de /zone, en degrés : le front ne l'appelle qu'à partir du zoom 12 (~1,3° de large sur un écran 4K). */
+    static final double ZONE_MAX_DEGRES = 2;
+
     private final LieuService service;
     private final SelectionLieuxService selection;
 
@@ -31,17 +35,7 @@ public class LieuController {
         this.selection = selection;
     }
 
-    /** GET /api/lieux?texte=&types=MUSEE&types=THEATRE&codeDepartement=35&label= */
-    @GetMapping
-    public List<LieuDto> rechercher(
-            @RequestParam(required = false) String texte,
-            @RequestParam(required = false) List<TypeLieu> types,
-            @RequestParam(required = false) String codeDepartement,
-            @RequestParam(required = false) String label) {
-        return versDto(service.rechercher(filtre(texte, types, codeDepartement, label)));
-    }
-
-    /** GET /api/lieux/zone?latMin=&latMax=&lonMin=&lonMax= + les mêmes filtres que /api/lieux */
+    /** GET /api/lieux/zone?latMin=&latMax=&lonMin=&lonMax=&texte=&types=MUSEE&types=THEATRE&codeDepartement=35&label= (400 si zone trop large) */
     @GetMapping("/zone")
     public List<LieuDto> rechercherDansZone(
             @RequestParam double latMin,
@@ -52,12 +46,16 @@ public class LieuController {
             @RequestParam(required = false) List<TypeLieu> types,
             @RequestParam(required = false) String codeDepartement,
             @RequestParam(required = false) String label) {
+        // écrit à l'envers pour refuser aussi NaN (toute comparaison avec NaN est fausse)
+        if (!(latMax - latMin <= ZONE_MAX_DEGRES && lonMax - lonMin <= ZONE_MAX_DEGRES)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "zone trop large : utiliser /api/lieux/selection");
+        }
         Bbox zone = new Bbox(latMin, latMax, lonMin, lonMax);
         return versDto(service.rechercherDansZone(zone, filtre(texte, types, codeDepartement, label)));
     }
 
     /**
-     * GET /api/lieux/selection?latMin=&latMax=&lonMin=&lonMax=&zoom= + les mêmes filtres :
+     * GET /api/lieux/selection?latMin=&latMax=&lonMin=&lonMax=&zoom= + les mêmes filtres que /zone :
      * carte dézoomée, le lieu le plus important de chaque petite case de la zone.
      */
     @GetMapping("/selection")

@@ -1,4 +1,4 @@
-import { get, post, put } from './ApiClient.js'
+import { get, post } from './ApiClient.js'
 import { LIEUX_FICTIFS } from '../data/lieuxFictifs.js'
 
 // Tant que le backend n'expose pas d'API circuits, on simule ses réponses.
@@ -86,11 +86,6 @@ export async function sauvegarder(circuit) {
     return enregistre
   }
   return post('/circuits', circuit)
-}
-
-export async function modifier(circuit) {
-  if (MOCK) return sauvegarder(circuit)
-  return put(`/circuits/${circuit.id}`, circuit)
 }
 
 /** Circuit partagé, en lecture seule. Renvoie null si le code est inconnu. */

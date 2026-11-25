@@ -39,36 +39,6 @@ class LieuServiceTest {
         assertThrows(IllegalArgumentException.class, () -> new LieuService(null));
     }
 
-    //----------------------rechercher-----------------------------
-    @Test
-    void rechercher_delegueAuRepository(){
-        FiltreRecherche filtre = new FiltreRecherche(List.of(TypeLieu.MUSEE), "35", null, null);
-        List<Lieu> attendus = List.of(creerLieu("1", "Musée des Beaux-Arts"));
-        when(repo.trouverParFiltre(filtre)).thenReturn(attendus);
-
-        List<Lieu> resultat = service.rechercher(filtre);
-
-        assertSame(attendus, resultat);
-        verify(repo).trouverParFiltre(filtre);
-    }
-
-    @Test
-    void rechercher_filtreNull_estTransmisAuRepository(){
-        List<Lieu> tous = List.of(creerLieu("1", "A"), creerLieu("2", "B"));
-        when(repo.trouverParFiltre(null)).thenReturn(tous);
-
-        assertEquals(tous, service.rechercher(null));
-        verify(repo).trouverParFiltre(null);
-    }
-
-    @Test
-    void rechercher_aucunResultat_renvoieListeVide(){
-        FiltreRecherche filtre = new FiltreRecherche(null, null, null, "introuvable");
-        when(repo.trouverParFiltre(filtre)).thenReturn(List.of());
-
-        assertTrue(service.rechercher(filtre).isEmpty());
-    }
-
     //----------------------selectionner-----------------------------
     @Test
     void selectionner_idExistant_renvoieLeLieu(){

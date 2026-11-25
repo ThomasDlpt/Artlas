@@ -41,14 +41,6 @@ export async function listerDepartements() {
   return get('/departements')
 }
 
-export async function rechercher(filtre) {
-  if (MOCK) {
-    await attendre(150)
-    return LIEUX_FICTIFS.filter((l) => correspond(l, filtre))
-  }
-  return get('/lieux', filtre)
-}
-
 export async function rechercherDansZone(bbox, filtre) {
   if (MOCK) {
     await attendre(150)

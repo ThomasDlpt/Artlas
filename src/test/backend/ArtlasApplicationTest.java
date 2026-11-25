@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -13,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.web.servlet.MockMvc;
 
 import backend.accesdonnees.CircuitRepository;
@@ -35,8 +40,9 @@ import backend.synchronisation.ImporteurDataTourisme;
  * contrôleurs), l'API répond, et un circuit survit à un aller-retour en base.
  * Base H2 en mémoire (jamais ./data) ; les importeurs sont simulés pour éviter tout appel réseau
  * (la synchronisation planifiée s'exécute au démarrage).
+ * Vrai serveur Tomcat sur un port libre : MockMvc ne passe pas par Tomcat, qui refuse les %2F par défaut (voir ConfigurationWeb).
  */
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.datasource.url=jdbc:h2:mem:artlas-test;DB_CLOSE_DELAY=-1",
     "spring.jpa.hibernate.ddl-auto=create-drop"
 })
@@ -50,6 +56,8 @@ class ArtlasApplicationTest {
 
     @Autowired
     private MockMvc mvc;
+    @LocalServerPort
+    private int port;
     @Autowired
     private CircuitRepository circuitRepo;
     @Autowired
@@ -72,6 +80,21 @@ class ArtlasApplicationTest {
         mvc.perform(get("/api/departements"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void lieu_idEnUrl_encodeDansLeChemin_estTrouve() throws Exception {
+        Commune rennes = communeRepo.renvoieOuCreeCommune("35238", "Rennes");
+        String id = "https://data.datatourisme.fr/13/abc-123";
+        lieuRepo.save(lieu(id, "Musée de Bretagne", rennes, 48.1046, -1.6735));
+
+        // URI.create garde %2F tel quel (pas de double encodage)
+        HttpResponse<String> reponse = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/lieux/https%3A%2F%2Fdata.datatourisme.fr%2F13%2Fabc-123")).build(),
+            HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, reponse.statusCode(), reponse.body());
+        assertTrue(reponse.body().contains("\"id\":\"" + id + "\""), reponse.body());
     }
 
     @Test

@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -62,16 +61,6 @@ public class CircuitController {
     @ResponseStatus(HttpStatus.CREATED)
     public CircuitDto sauvegarder(@RequestBody CircuitRequete requete) {
         return CircuitDto.enregistre(service.sauvegarder(requete.nom(), requete.description(), requete.etapesDemandees()));
-    }
-
-    /** PUT /api/circuits/{id} : remplace nom, description et étapes (404 si inconnu). */
-    @PutMapping("/{id}")
-    public CircuitDto modifier(@PathVariable String id, @RequestBody CircuitRequete requete) {
-        Circuit circuit = service.modifier(id, requete.nom(), requete.description(), requete.etapesDemandees());
-        if (circuit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "circuit inconnu : " + id);
-        }
-        return CircuitDto.enregistre(circuit);
     }
 
     /** GET /api/circuits/partage/{codePartage} : 404 si le code est inconnu. */

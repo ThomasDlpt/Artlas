@@ -33,30 +33,6 @@ public interface LieuRepository extends JpaRepository<Lieu, String>{
     default Lieu trouverParId(String id){
         return findById(id).orElse(null);
     }
-    // présélection en SQL (département, sinon texte), puis filtreOk applique tout le filtre
-    default List<Lieu> trouverParFiltre( FiltreRecherche filtre){
-        List<Lieu> candidats;
-        if (filtre != null && filtre.getCodeDepartment() != null) {
-            candidats = trouverParCodeDepartement(filtre.getCodeDepartment());
-        } else if (filtre != null && filtre.getTexte() != null) {
-            candidats = trouverParNomContenant(filtre.getTexte());
-        } else {
-            candidats = findAll();
-        }
-        return candidats.stream().filter(l -> filtreOk(l, filtre)).toList();
-    }
-
-    @Query("select l from Lieu l where l.adresse.commune.departement.code = :code")
-    List<Lieu> trouverParCodeDepartement(@Param("code") String code);
-
-    // Sans tenir compte de la casse, quelle que soit la locale de la base : voir MotifTexte
-    default List<Lieu> trouverParNomContenant(String texte) {
-        return findAllById(idsParNomCorrespondant(MotifTexte.regexContient(texte)));
-    }
-
-    @Query(value = "select id from lieu_basilic where nom ~ :regex union all select id from lieu_datatourisme where nom ~ :regex",
-           nativeQuery = true)
-    List<String> idsParNomCorrespondant(@Param("regex") String regex);
 
 
     default List<Lieu> trouverParDepartement(String code){

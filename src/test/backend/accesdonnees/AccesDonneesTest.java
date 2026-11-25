@@ -57,14 +57,6 @@ public class AccesDonneesTest {
             return baseLieux.stream().filter(l -> l.getAdresse().getLatitude() >= latMin && l.getAdresse().getLatitude() <= latMax
                     && l.getAdresse().getLongitude() >= lonMin && l.getAdresse().getLongitude() <= lonMax).toList();
         });
-        when(lieuRepo.trouverParCodeDepartement(anyString())).thenAnswer(inv -> {
-            String code = inv.getArgument(0);
-            return baseLieux.stream().filter(l -> code.equals(l.getAdresse().getCommune().getDepartement().getCode())).toList();
-        });
-        when(lieuRepo.trouverParNomContenant(anyString())).thenAnswer(inv -> {
-            String texte = ((String) inv.getArgument(0)).toLowerCase();
-            return baseLieux.stream().filter(l -> l.getNom().toLowerCase().contains(texte)).toList();
-        });
         baseCommunes = new ArrayList<>();
         communeRepo = mock(CommuneRepository.class, Answers.CALLS_REAL_METHODS);
         when(communeRepo.findAll()).thenReturn(baseCommunes);
@@ -119,12 +111,12 @@ public class AccesDonneesTest {
         assertEquals(1, lieuRepo.trouverParDepartement("75").size());
     }
     @Test
-    void trouverParFiltreMulticriteres() {
+    void trouverDansZoneFiltreMulticriteres() {
         lieuRepo.enregistrerLieu(museeRennes);
         lieuRepo.enregistrerLieu(monumentRennes);
         lieuRepo.enregistrerLieu(museeParis);
         FiltreRecherche filtre = new FiltreRecherche(List.of(TypeLieu.MUSEE), "35", "Musée de France", "beaux");
-        List<Lieu> res = lieuRepo.trouverParFiltre(filtre);
+        List<Lieu> res = lieuRepo.trouverDansZone(new Bbox(41.0, 52.0, -5.0, 9.0), filtre); // toute la France
         assertEquals(1, res.size());
         assertEquals(museeRennes, res.get(0));
     }

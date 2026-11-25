@@ -41,7 +41,6 @@ public class LibelleService {
     static final int MAX_COMMUNES = 400;
     /** Marge autour de la zone visible : un nom dont le point est juste hors écran peut déborder dedans. */
     static final double MARGE = 0.15;
-    private static final int TAILLE_TUILE_PX = 256;
 
     private record Donnees(List<Libelle> regions, List<Libelle> departements, List<Libelle> communes, Instant chargeLe) {
     }
@@ -96,9 +95,8 @@ public class LibelleService {
 
     private static List<Libelle> communes(List<Libelle> toutes, Bbox zone, int zoom) {
         long seuil = seuilCommune(zoom);
-        double pasLon = TAILLE_CASE_PX * 360.0 / (TAILLE_TUILE_PX * Math.pow(2, Math.max(0, Math.min(20, zoom))));
-        double latCentre = (zone.getLatMin() + zone.getLatMax()) / 2;
-        double pasLat = pasLon * Math.max(0.1, Math.cos(Math.toRadians(latCentre)));
+        double pasLon = SelectionLieuxService.pasLongitude(TAILLE_CASE_PX, zoom);
+        double pasLat = SelectionLieuxService.pasLatitude(pasLon, zone);
         Map<String, Libelle> parCase = new HashMap<>();
         for (Libelle l : toutes) {
             if (l.poids() < seuil || !contient(zone, l)) continue;

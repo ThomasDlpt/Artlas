@@ -2,7 +2,6 @@ package backend.circuits;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,30 +137,6 @@ class CircuitServiceTest {
         // avant : NullPointerException dans le tri, donc erreur 500 au lieu de 400
         assertThrows(IllegalArgumentException.class,
                 () -> service.calculer("c", null, java.util.Arrays.asList(null, new EtapeDemandee(1, 10, "L1"))));
-    }
-
-    //----------------------Modifier-----------------------------
-    @Test
-    void modifier_remplaceLesEtapesEtGardeLeCode() {
-        Circuit existant = new Circuit("Ancien", null);
-        existant.ajouterEtape(musee, 10);
-        existant.ajouterEtape(parlement, 10);
-        String code = existant.getCodePartage();
-        when(circuitRepo.findById(existant.getId())).thenReturn(Optional.of(existant));
-        when(circuitRepo.save(any(Circuit.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        Circuit c = service.modifier(existant.getId(), "Nouveau", "desc", deuxEtapes());
-
-        assertEquals("Nouveau", c.getNom());
-        assertEquals(code, c.getCodePartage());
-        assertSame(parlement, c.getEtapes().get(0).getLieu());
-        assertEquals(45, c.getEtapes().get(0).getDureeVisiteMin());
-    }
-
-    @Test
-    void modifier_idInconnu_renvoieNull() {
-        when(circuitRepo.findById("X")).thenReturn(Optional.empty());
-        assertNull(service.modifier("X", "c", null, deuxEtapes()));
     }
 
     //----------------------Charger par code-----------------------------

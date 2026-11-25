@@ -37,15 +37,15 @@ public class SelectionLieuxService {
         if (zone == null) {
             throw new IllegalArgumentException("zone null");
         }
-        double pasLon = pasLongitude(zoom);
+        double pasLon = pasLongitude(TAILLE_CASE_PX, zoom);
         List<String> ids = selectionRepo.selectionnerParCase(zone, filtre, pasLatitude(pasLon, zone), pasLon);
         return ids.isEmpty() ? List.of() : lieuRepo.findAllById(ids);
     }
 
-    /** Degrés de longitude couverts par TAILLE_CASE_PX pixels à ce zoom (projection Web Mercator). */
-    static double pasLongitude(int zoom) {
+    /** Degrés de longitude couverts par taillePx pixels à ce zoom (projection Web Mercator). Aussi utilisé par LibelleService. */
+    static double pasLongitude(int taillePx, int zoom) {
         int z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
-        return TAILLE_CASE_PX * 360.0 / (TAILLE_TUILE_PX * Math.pow(2, z));
+        return taillePx * 360.0 / (TAILLE_TUILE_PX * Math.pow(2, z));
     }
 
     /** En Mercator, un degré de latitude est plus haut à l'écran qu'un degré de longitude : cases carrées à l'écran. */

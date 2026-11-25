@@ -67,6 +67,10 @@ public class SynchronisationService {
         int nbAjouts = 0;
         int nbMisesAJour = 0;
         ResultatImport resImport = importeur.importer();
+        if (resImport == null) {
+            // Importeur sans résultat : on journalise un échec plutôt que de planter la synchro
+            resImport = new ResultatImport(source, 0, List.of("L'importeur n'a renvoyé aucun résultat"), List.of());
+        }
         List<String> erreurs = new ArrayList<>(resImport.getErrors());
         for(Lieu l : resImport.getLieux()){
             try {

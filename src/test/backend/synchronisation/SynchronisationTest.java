@@ -114,6 +114,15 @@ public class SynchronisationTest {
         assertEquals(1, j.getNbRejets());
     }
     @Test
+    void importeurSansResultatDonneStatutEchec() {
+        when(importeurMock.importer()).thenReturn(null);
+        JournalSynchro j = service.synchroniserSource(importeurMock);
+        assertEquals(StatutSynchro.ECHEC, j.getStatut());
+        assertEquals(0, j.getNbAjouts());
+        assertEquals(1, j.getNbRejets());
+        assertSame(j, dernierJournal);
+    }
+    @Test
     void synchroMetAJourLieuDejaExistant() {
         Lieu existant = creerLieuTest("L1", "Ancien Nom");
         lieuRepo.enregistrerLieu(existant);

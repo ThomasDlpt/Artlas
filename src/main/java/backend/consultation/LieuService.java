@@ -20,10 +20,6 @@ public class LieuService  {
         this.repo = repo;
     }
 
-    public List<Lieu> rechercher(FiltreRecherche filtre){
-        return repo.trouverParFiltre(filtre);
-    }
-
     public Lieu selectionner (String idLieu){
         if( idLieu == null || idLieu.isEmpty() ){
             throw new IllegalArgumentException("id est null ou vide");
