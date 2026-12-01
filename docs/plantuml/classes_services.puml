@@ -1,0 +1,97 @@
+@startuml classes_services
+' API REST, services métier et accès aux données (packages api, consultation, circuits, administration, accesdonnees)
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide empty members
+title Artlas : API REST, services et accès aux données
+
+package api {
+  class LieuController <<RestController>> {
+    + rechercherDansZone(latMin, latMax, lonMin, lonMax, texte, types, codeDepartement, label) : List<LieuDto>
+    + selectionnerDansZone(..., zoom) : List<LieuDto>
+    + selectionner(id : String) : LieuDto
+  }
+  class CircuitController <<RestController>> {
+    + calculer(requete) : CircuitDto
+    + sauvegarder(requete) : CircuitDto
+    + chargerParCode(codePartage : String) : CircuitDto
+  }
+  class AdminController <<RestController>> {
+    + connexion(requete) : Session
+    + journaux() : List<JournalSynchro>
+    + synchroniser() : List<JournalSynchro>
+    + rechercher(texte : String) : List<LieuDto>
+    + corriger(id : String, requete) : LieuDto
+    + changerVisibilite(id : String, requete) : LieuDto
+  }
+}
+
+package consultation {
+  class LieuService <<Service>> {
+    + selectionner(idLieu : String) : Lieu
+    + doublons(idLieu : String) : List<Lieu>
+    + rechercherDansZone(zone : Bbox, filtre : FiltreRecherche) : List<Lieu>
+  }
+  class SelectionLieuxService <<Service>> {
+    + selectionnerDansZone(zone : Bbox, filtre : FiltreRecherche, zoom : int) : List<Lieu>
+  }
+}
+
+package circuits {
+  class CircuitService <<Service>> {
+    + calculer(nom, description, etapes) : Circuit
+    + sauvegarder(nom, description, etapes) : Circuit
+    + chargerParCode(codePartage : String) : Circuit
+  }
+}
+
+package administration {
+  class SessionsAdmin <<Component>> {
+    + connecter(motDePasse : String) : Session
+    + verifier(jeton : String) : boolean
+    + deconnecter(jeton : String)
+  }
+  class AdministrationLieuxService <<Service>> {
+    + rechercher(texte : String) : List<Lieu>
+    + corriger(id : String, c : Correction) : Lieu
+    + changerVisibilite(id : String, masque : boolean) : Lieu
+  }
+}
+
+package accesdonnees {
+  interface LieuRepository <<Repository>> {
+    + trouverParId(id : String) : Lieu
+    + trouverDansZone(zone : Bbox, filtre : FiltreRecherche) : List<Lieu>
+    + findByDoublonDe(id : String) : List<Lieu>
+    + idsParNom(motif : String, max : int) : List<String>
+  }
+  class SelectionLieuxRepository <<Repository>> {
+    + selectionnerParCase(zone, filtre, pasLat, pasLon) : List<String>
+  }
+  interface CircuitRepository <<Repository>> {
+    + trouverParCodePartage(code : String) : Circuit
+  }
+  interface CommuneRepository <<Repository>>
+}
+
+LieuController --> LieuService
+LieuController --> SelectionLieuxService
+CircuitController --> CircuitService
+AdminController --> SessionsAdmin
+AdminController --> AdministrationLieuxService
+LieuService --> LieuRepository
+SelectionLieuxService --> SelectionLieuxRepository
+SelectionLieuxService --> LieuRepository
+CircuitService --> CircuitRepository
+CircuitService --> LieuRepository
+AdministrationLieuxService --> LieuRepository
+AdministrationLieuxService --> CommuneRepository
+
+note bottom of AdminController
+  Dépend aussi de SynchronisationService
+  (synchro manuelle) et de JournalSynchroRepository.
+  /api/admin/** exige un jeton (ConfigurationWeb -> SessionsAdmin).
+end note
+@enduml

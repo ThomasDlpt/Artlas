@@ -154,7 +154,7 @@ public class AccesDonneesTest {
     @Test
     void journalSynchroRepositoryEnregistrerEtTrouverDernier() {
         JournalSynchroRepository jRepo = mock(JournalSynchroRepository.class, Answers.CALLS_REAL_METHODS);
-        JournalSynchro j = new JournalSynchro("ID1", Source.BASILIC, LocalDateTime.now(), 5, 0, 5, StatutSynchro.SUCCES, List.of());
+        JournalSynchro j = new JournalSynchro("ID1", Source.BASILIC, LocalDateTime.now(), 5, 0, 0, 5, StatutSynchro.SUCCES, List.of());
         when(jRepo.findFirstBySourceOrderByDateSynchroDesc(Source.BASILIC)).thenReturn(j);
         jRepo.enregistrer(j);
         jRepo.enregistrer(null);

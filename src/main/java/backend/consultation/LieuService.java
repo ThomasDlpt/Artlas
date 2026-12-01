@@ -29,6 +29,12 @@ public class LieuService  {
 
     }
 
+    /** Lieux d'une autre source qui décrivent le même endroit que ce lieu (vide si aucun). */
+    public List<Lieu> doublons(String idLieu){
+        List<Lieu> res = repo.findByDoublonDe(idLieu);
+        return res == null ? List.of() : res;
+    }
+
     public List<Lieu>  rechercherDansZone(Bbox zone, FiltreRecherche filtre){
         if(zone == null){
             throw new IllegalArgumentException("zone null");

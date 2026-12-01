@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Icone, { nomIconeType } from '../Icone.jsx'
 import { libelleType } from '../../data/referentiels.js'
 import { formatDate } from '../../data/format.js'
@@ -24,6 +24,39 @@ function lienSur(url) {
 
 // « https://www.mba.rennes.fr/ » -> « mba.rennes.fr »
 const siteCourt = (url) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+
+// Nom du fichier d'une photo de Wikimedia Commons (ajoutée par l'enrichissement Wikidata du serveur), sinon null
+const fichierCommons = (url) => {
+  const m = /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\/([^?#]+)/.exec(url ?? '')
+  return m ? decodeURIComponent(m[1]) : null
+}
+
+// La licence des photos de Commons (CC BY-SA en général) impose d'afficher l'auteur et la licence
+function CreditCommons({ fichier }) {
+  const [credit, setCredit] = useState(null)
+  useEffect(() => {
+    let actif = true
+    setCredit(null)
+    const titre = encodeURIComponent(`File:${fichier}`)
+    fetch(`https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=extmetadata&format=json&origin=*&titles=${titre}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const meta = Object.values(d.query?.pages ?? {})[0]?.imageinfo?.[0]?.extmetadata
+        if (!actif || !meta) return
+        // Artist est du HTML (souvent un lien vers la page de l'auteur) : on n'en garde que le texte
+        const auteur = new DOMParser().parseFromString(meta.Artist?.value ?? '', 'text/html').body.textContent.trim()
+        setCredit([auteur, meta.LicenseShortName?.value].filter(Boolean).join(' · '))
+      })
+      .catch(() => {}) // sans crédit, le lien vers la page Commons (auteur et licence) reste affiché
+    return () => { actif = false }
+  }, [fichier])
+  return (
+    <a className="atl-fiche__credit" href={`https://commons.wikimedia.org/wiki/${encodeURIComponent(`File:${fichier}`)}`}
+      target="_blank" rel="noreferrer" title={credit ? `Photo : ${credit}` : undefined}>
+      Photo : {credit || 'Wikimedia Commons'}
+    </a>
+  )
+}
 
 /**
  * Fiche d'un lieu, panneau flottant à droite.
@@ -94,6 +127,7 @@ export default function FicheLieu({ lieu, chargement, erreur, introuvable, surFe
   const etape = numeroEtape(lieu.id)
   const siteWeb = lienSur(lieu.siteWeb)
   const miseAJour = formatDate(lieu.dateMiseAJour)
+  const photoCommons = fichierCommons(lieu.photo)
 
   const partager = async () => {
     const url = `${window.location.origin}/?lieu=${encodeURIComponent(lieu.id)}`
@@ -112,7 +146,10 @@ export default function FicheLieu({ lieu, chargement, erreur, introuvable, surFe
     <aside className="atl-fiche" data-type={lieu.type} aria-label={`Fiche du lieu : ${lieu.nom}`}>
       <div className="atl-fiche__photo">
         {lieu.photo ? (
-          <img src={lieu.photo} alt="" />
+          <>
+            <img src={lieu.photo} alt="" />
+            {photoCommons && <CreditCommons fichier={photoCommons} />}
+          </>
         ) : (
           <div className="atl-fiche__sans-photo">
             <span className="atl-fiche__picto"><Icone nom={nomIconeType(lieu.type)} taille={24} /></span>

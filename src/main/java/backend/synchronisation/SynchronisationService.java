@@ -20,19 +20,31 @@ public class SynchronisationService {
     private final Importeur importeurBasilic;
     private JournalSynchroRepository repo;
     private final LieuRepository lieuRepo;
+    private final DedoublonnageLieux dedoublonnage; // null : pas de dédoublonnage (tests)
+    private final EnrichissementWikidata wikidata; // null : pas d'enrichissement (tests)
 
-    public SynchronisationService(ImporteurDataTourisme importeurDataTourisme, ImporteurBasilic importeurBasilic, JournalSynchroRepository repo, LieuRepository lieuRepo) {
+    public SynchronisationService(ImporteurDataTourisme importeurDataTourisme, ImporteurBasilic importeurBasilic, JournalSynchroRepository repo, LieuRepository lieuRepo, DedoublonnageLieux dedoublonnage, EnrichissementWikidata wikidata) {
         this.importeurDataTourisme = importeurDataTourisme;
         this.importeurBasilic = importeurBasilic;
         this.repo = repo;
         this.lieuRepo = lieuRepo;
+        this.dedoublonnage = dedoublonnage;
+        this.wikidata = wikidata;
     }
 
     @Scheduled(fixedRate = 86_400_000)
     public List<JournalSynchro> synchroniser(){
+        return synchroniser(false);
+    }
+
+    /**
+     * forcer : synchronisation manuelle de l'administrateur, même si la dernière réussie a moins d'un mois.
+     * synchronized : la synchro planifiée et une synchro manuelle ne tournent jamais en même temps (doublons).
+     */
+    public synchronized List<JournalSynchro> synchroniser(boolean forcer){
         List<JournalSynchro> res = new ArrayList<>();
         try {
-            JournalSynchro jDataTourisme = synchroniserSource(importeurDataTourisme);
+            JournalSynchro jDataTourisme = synchroniserSource(importeurDataTourisme, forcer);
             if (jDataTourisme != null) {
                 res.add(jDataTourisme);
             }
@@ -42,11 +54,30 @@ public class SynchronisationService {
         try {
 
 
-            JournalSynchro jBasilic = synchroniserSource(importeurBasilic);
+            JournalSynchro jBasilic = synchroniserSource(importeurBasilic, forcer);
             if (jBasilic != null) {
                 res.add(jBasilic);
             }
         }catch (Exception e){
+            e.printStackTrace();
+        }
+        // Après les imports (sous le même verrou) : un lieu tout juste importé ou renommé doit être pris en compte
+        try {
+            if (dedoublonnage != null && (!res.isEmpty() || dedoublonnage.jamaisFait())) {
+                System.out.println("Dédoublonnage : " + dedoublonnage.dedoublonner() + " lieux DataTourisme reliés à un lieu Basilic");
+            }
+        } catch (Exception e) {
+            System.out.println("Dédoublonnage impossible :");
+            e.printStackTrace();
+        }
+        // Après les imports, sous le même verrou : un import Basilic en cours écraserait sinon les photos ajoutées
+        try {
+            if (wikidata != null && (!res.isEmpty() || wikidata.jamaisFait())) {
+                System.out.println("Wikidata : " + wikidata.enrichir() + " lieux complétés (site web ou photo)");
+            }
+        } catch (Exception e) {
+            // le prochain passage réessaiera : sans photo, jamaisFait() reste vrai
+            System.out.println("Enrichissement Wikidata impossible :");
             e.printStackTrace();
         }
         return res;
@@ -54,12 +85,16 @@ public class SynchronisationService {
 
     
     public JournalSynchro synchroniserSource(Importeur importeur) {
+        return synchroniserSource(importeur, false);
+    }
+
+    public JournalSynchro synchroniserSource(Importeur importeur, boolean forcer) {
         Source source = importeur.getSource();
         JournalSynchro dernier = repo.trouverDernier(source);
         LocalDateTime now = LocalDateTime.now();
 
         // On bloque seulement si une synchro réussie (non ECHEC) a moins d'1 mois
-        if (dernier != null && dernier.getStatut() != StatutSynchro.ECHEC
+        if (!forcer && dernier != null && dernier.getStatut() != StatutSynchro.ECHEC
                 && now.isBefore(dernier.getDateSynchro().plusMonths(1))) {
             return null;
         }
@@ -76,8 +111,9 @@ public class SynchronisationService {
             try {
                 Lieu existant = trouverExistant(lieuRepo, l);
                 if (existant != null) {
-                    fusionner(existant, l);
-                    nbMisesAJour++;
+                    if (fusionner(existant, l)) {
+                        nbMisesAJour++;
+                    }
                 }
                 else if(lieuRepo.enregistrerLieu(l)){
                         nbAjouts++;
@@ -103,18 +139,20 @@ public class SynchronisationService {
         }
 
         JournalSynchro res = new JournalSynchro(
-                "SYNC_" + source + ": " + now.toString(), source, now, nbAjouts, nbRejets, nbLignesLues, statut, erreurs
+                "SYNC_" + source + ": " + now.toString(), source, now, nbAjouts, nbMisesAJour, nbRejets, nbLignesLues, statut, erreurs
         );
         repo.enregistrer(res);
         return res;
     
     }
 
-    private void fusionner(Lieu existant, Lieu nouveau){
-        if (existant != null && nouveau != null) {
-            existant.mettreAJour(nouveau);
+    // faux si le lieu garde la correction de l'administrateur (source inchangée)
+    private boolean fusionner(Lieu existant, Lieu nouveau){
+        if (existant.appliquerSource(nouveau)) {
             lieuRepo.save(existant);
+            return true;
         }
+        return false;
     }
 
 

@@ -33,15 +33,15 @@ public class SelectionLieuxRepository {
         // Pas calculés par le serveur (jamais saisis par le client) : écrits dans la requête
         String caseLat = String.format(Locale.ROOT, "floor(l.latitude / %.10f)", pasLat);
         String caseLon = String.format(Locale.ROOT, "floor(l.longitude / %.10f)", pasLon);
-        String colonnes = "id, nom, type, latitude, longitude, description, site_web, photo, commune_code_insee";
+        String colonnes = "id, nom, type, latitude, longitude, description, site_web, photo, commune_code_insee, masque";
 
         StringBuilder sql = new StringBuilder("select id from (select l.id, row_number() over (partition by ")
                 .append(caseLat).append(", ").append(caseLon)
                 .append(" order by ").append(Importance.sql("l")).append(" desc, l.id) as rang")
                 .append(" from (select ").append(colonnes).append(" from lieu_basilic")
-                .append(" union all select ").append(colonnes).append(" from lieu_datatourisme) l");
+                .append(" union all select ").append(colonnes).append(" from lieu_datatourisme where doublon_de is null) l");
         if (departement) sql.append(" join commune c on c.code_insee = l.commune_code_insee");
-        sql.append(" where l.latitude between :latMin and :latMax and l.longitude between :lonMin and :lonMax");
+        sql.append(" where not l.masque and l.latitude between :latMin and :latMax and l.longitude between :lonMin and :lonMax");
         if (types) sql.append(" and l.type in (:types)");
         if (departement) sql.append(" and c.departement_code = :code");
         if (label) sql.append(" and exists (select 1 from lieu_labels lb where lb.lieu_id = l.id and lb.labels = :label)");

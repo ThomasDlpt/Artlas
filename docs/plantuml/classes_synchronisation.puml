@@ -1,0 +1,91 @@
+@startuml classes_synchronisation
+' Package synchronisation : import des sources, journal, dédoublonnage et enrichissement Wikidata
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide empty members
+title Artlas : synchronisation des sources
+
+package synchronisation {
+  class SynchronisationService <<Service>> {
+    + synchroniser() : List<JournalSynchro>
+    + synchroniser(forcer : boolean) : List<JournalSynchro>
+    + synchroniserSource(importeur : Importeur, forcer : boolean) : JournalSynchro
+    - fusionner(existant : Lieu, nouveau : Lieu) : boolean
+  }
+  interface Importeur <<Strategy>> {
+    + getSource() : Source
+    + importer() : ResultatImport
+  }
+  class ImporteurBasilic
+  class ImporteurDataTourisme
+  class ResultatImport {
+    - nbLignesLues : int
+    - erreurs : List<String>
+  }
+  class JournalSynchro <<Entity>> {
+    - id : String
+    - dateSynchro : LocalDateTime
+    - nbAjouts : int
+    - nbMisesAJour : int
+    - nbRejets : int
+    - nbLignesLues : int
+    - erreurs : List<String>
+  }
+  enum StatutSynchro {
+    SUCCES
+    PARTIEL
+    ECHEC
+  }
+  class DedoublonnageLieux <<Component>> {
+    + jamaisFait() : boolean
+    + dedoublonner() : int
+    ~ {static} apparier(dataTourisme, monuments) : Map<String, String>
+  }
+  class EnrichissementWikidata <<Component>> {
+    + jamaisFait() : boolean
+    + enrichir() : int
+    ~ {static} lire(reponse : JsonNode) : Map<String, String[]>
+  }
+}
+
+package lieu {
+  abstract class Lieu
+  enum Source {
+    BASILIC
+    DATATOURISME
+  }
+}
+
+package accesdonnees {
+  interface LieuRepository <<Repository>>
+  interface JournalSynchroRepository <<Repository>> {
+    + trouverDernier(source : Source) : JournalSynchro
+    + enregistrer(journal : JournalSynchro)
+  }
+}
+
+Importeur <|.. ImporteurBasilic
+Importeur <|.. ImporteurDataTourisme
+SynchronisationService --> "2" Importeur : importeurDataTourisme, importeurBasilic
+SynchronisationService --> "0..1" DedoublonnageLieux
+SynchronisationService --> "0..1" EnrichissementWikidata
+SynchronisationService --> LieuRepository
+SynchronisationService --> JournalSynchroRepository
+SynchronisationService ..> JournalSynchro : crée
+Importeur ..> ResultatImport : produit
+ResultatImport --> "*" Lieu : lieux
+ResultatImport --> "1" Source : source
+JournalSynchro --> "1" Source : source
+JournalSynchro --> "1" StatutSynchro : statut
+
+note bottom of DedoublonnageLieux
+  SQL direct (JdbcTemplate) sur lieu_datatourisme :
+  même commune + noms proches -> doublon_de
+end note
+note bottom of EnrichissementWikidata
+  Une requête SPARQL (codes Mérimée / Muséofile),
+  puis mise à jour SQL des champs vides de lieu_basilic
+end note
+@enduml

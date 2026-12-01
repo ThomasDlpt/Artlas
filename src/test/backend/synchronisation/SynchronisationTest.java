@@ -59,7 +59,7 @@ public class SynchronisationTest {
         CommuneRepository communeRepo = mock(CommuneRepository.class);
         ImporteurDataTourisme vraiDT = new ImporteurDataTourisme("https://api.datatourisme.fr/v1", "cle", communeRepo);
         ImporteurBasilic vraiBasilic = new ImporteurBasilic("https://tabular-api.data.gouv.fr/api/resources", communeRepo);
-        service = new SynchronisationService(vraiDT, vraiBasilic, journalRepo, lieuRepo);
+        service = new SynchronisationService(vraiDT, vraiBasilic, journalRepo, lieuRepo, null, null);
     }
     private Lieu creerLieuTest(String id, String nom) {
         Adresse adr = new Adresse("1 rue Test", "35000", new Commune("35238", "Rennes"), 48.11, -1.67);
@@ -87,7 +87,7 @@ public class SynchronisationTest {
     void synchroMoinsDUnMoisRenvoieNull() {
         dernierJournal = new JournalSynchro(
                 "SYNC_1", Source.BASILIC, LocalDateTime.now().minusDays(5),
-                10, 0, 10, StatutSynchro.SUCCES, List.of()
+                10, 0, 0, 10, StatutSynchro.SUCCES, List.of()
         );
         JournalSynchro j = service.synchroniserSource(importeurMock);
         assertNull(j);
@@ -255,7 +255,7 @@ public class SynchronisationTest {
         // Test de synchroniser() complet avec les deux importeurs mockés au niveau HTTP
         ImporteurBasilic impB = new ImporteurBasilic("https://tabular-api.data.gouv.fr/api/resources", communeRepo);
         injecterClientMock(impB, "{ \"data\": [], \"links\": { \"next\": null } }");
-        SynchronisationService syncService = new SynchronisationService(impDT, impB, journalRepo, lieuRepo);
+        SynchronisationService syncService = new SynchronisationService(impDT, impB, journalRepo, lieuRepo, null, null);
         List<JournalSynchro> journaux = syncService.synchroniser();
         assertFalse(journaux.isEmpty());
     }

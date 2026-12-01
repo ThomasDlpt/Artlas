@@ -1,0 +1,32 @@
+@startuml sequence_recherche_bdd_inaccessible
+' §4.1 scénario exceptionnel 2 : la base de données ne répond pas
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+title Rechercher des lieux : base de données inaccessible
+
+actor Utilisateur
+participant "Interface web\n(useLieux)" as UI
+participant "LieuApi\n(ApiClient)" as API
+participant LieuController
+participant LieuService
+participant LieuRepository
+database "PostgreSQL" as BDD
+
+Utilisateur -> UI : lance une recherche (filtre valide)
+UI -> API : rechercherDansZone(bbox, filtre)
+API -> LieuController : GET /api/lieux/zone?...
+LieuController -> LieuService : rechercherDansZone(zone, filtre)
+LieuService -> LieuRepository : trouverDansZone(zone, filtre)
+LieuRepository -> BDD : trouverEntre(...)
+BDD --x LieuRepository : connexion impossible
+LieuRepository --> LieuService : exception d'accès aux données
+LieuService --> LieuController : exception propagée
+LieuController --> API : 500 (erreur interne de Spring)
+API --> UI : ErreurApi(500)\n(ErreurApi(0) si le serveur ne répond pas du tout)
+UI -> Utilisateur : « Service indisponible, réessayez plus tard »\n+ bouton Réessayer
+
+opt l'utilisateur clique sur Réessayer
+  UI -> API : rechercherDansZone(bbox, filtre)
+end
+@enduml

@@ -1,0 +1,43 @@
+@startuml sequence_recherche_nominale
+' §4.1 scénario nominal : recherche avec des filtres valides (carte zoomée, zoom >= 12)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+title Rechercher des lieux avec des filtres valides
+
+actor Utilisateur
+participant "Interface web\n(useLieux)" as UI
+participant "LieuApi\n(ApiClient)" as API
+participant LieuController
+participant LieuService
+participant LieuRepository
+database "PostgreSQL" as BDD
+
+Utilisateur -> UI : saisit ses critères (texte, types,\ndépartement, label) ou déplace la carte
+UI -> UI : estValide(filtre, departements) = vrai
+UI -> API : rechercherDansZone(bbox, filtre)
+API -> LieuController : GET /api/lieux/zone?latMin&latMax&lonMin&lonMax&texte&types&codeDepartement&label
+LieuController -> LieuController : zone <= 2° de côté (sinon 400)
+LieuController -> LieuController : new Bbox(...), new FiltreRecherche(...)
+LieuController -> LieuService : rechercherDansZone(zone, filtre)
+LieuService -> LieuRepository : trouverDansZone(zone, filtre)
+LieuRepository -> BDD : trouverEntre(latMin, latMax, lonMin, lonMax)\n(sans lieux masqués ni doublons)
+BDD --> LieuRepository : lieux de la zone
+LieuRepository -> LieuRepository : filtreOk(lieu, filtre)
+LieuRepository --> LieuService : List<Lieu>
+LieuService --> LieuController : List<Lieu>
+LieuController --> API : 200, List<LieuDto> (JSON)
+API --> UI : lieux
+
+alt liste non vide
+  UI -> Utilisateur : un marqueur par lieu sur la carte\net la liste des résultats
+else liste vide
+  UI -> Utilisateur : « Aucun lieu ne correspond à votre recherche »
+end
+
+note over UI, LieuController
+  Carte dézoomée (zoom < 12) : GET /api/lieux/selection,
+  SelectionLieuxService.selectionnerDansZone ne renvoie
+  que le lieu le plus important de chaque petite case.
+end note
+@enduml

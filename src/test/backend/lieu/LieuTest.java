@@ -227,6 +227,44 @@ class LieuTest {
         assertEquals(List.of("Label DT"),basilic.getLabels());
     }
 
+    //----------------------Corrections de l'administrateur-----------------------------
+    @Test
+    void appliquerSource_sourceInchangee_gardeLaCorrection(){
+        Lieu lieu = creerLieu("id1", "Nom source", 48.1, -1.6);
+        lieu.corriger("Nom corrigé", null, TypeLieu.MUSEE, null, null, lieu.getAdresse());
+
+        assertFalse(lieu.appliquerSource(creerLieu("id1", "Nom source", 48.1, -1.6)));
+        assertEquals("Nom corrigé", lieu.getNom());
+        assertTrue(lieu.estCorrige());
+    }
+
+    @Test
+    void appliquerSource_sourceModifiee_reprendLaMain(){
+        Lieu lieu = creerLieu("id1", "Nom source", 48.1, -1.6);
+        lieu.corriger("Nom corrigé", null, TypeLieu.MUSEE, null, null, lieu.getAdresse());
+
+        assertTrue(lieu.appliquerSource(creerLieu("id1", "Nouveau nom source", 48.1, -1.6)));
+        assertEquals("Nouveau nom source", lieu.getNom());
+        assertFalse(lieu.estCorrige());
+        // la nouvelle empreinte est retenue : une correction suivante tient face à cette même source
+        lieu.corriger("Recorrigé", null, TypeLieu.MUSEE, null, null, lieu.getAdresse());
+        assertFalse(lieu.appliquerSource(creerLieu("id1", "Nouveau nom source", 48.1, -1.6)));
+        assertEquals("Recorrigé", lieu.getNom());
+    }
+
+    @Test
+    void appliquerSource_lieuNonCorrige_appliqueToujours(){
+        Lieu lieu = creerLieu("id1", "Nom source", 48.1, -1.6);
+        assertTrue(lieu.appliquerSource(creerLieu("id1", "Nom source", 48.1, -1.6)));
+    }
+
+    @Test
+    void corriger_nomVide_refuse(){
+        Lieu lieu = creerLieu("id1", "Nom", 48.1, -1.6);
+        assertThrows(IllegalArgumentException.class, () -> lieu.corriger("  ", null, null, null, null, null));
+        assertEquals("Nom", lieu.getNom());
+    }
+
     //----------------------Enums-----------------------------
     @Test
     void typeLieu_valeurs(){

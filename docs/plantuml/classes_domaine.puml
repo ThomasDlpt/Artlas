@@ -1,0 +1,124 @@
+@startuml classes_domaine
+' Modèle du domaine : lieux, géographie, circuits, critères de recherche (packages lieu, geographie, circuits, recherche)
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide empty members
+title Artlas : modèle du domaine
+
+package lieu {
+  abstract class Lieu <<Entity>> {
+    - id : String
+    - nom : String
+    - description : String
+    - type : TypeLieu
+    - siteWeb : String
+    - photo : String
+    - labels : List<String>
+    - dateMiseAJour : LocalDate
+    - masque : boolean
+    - corrige : boolean
+    - empreinteSource : Integer
+    - doublonDe : String
+    + distanceVers(autre : Lieu) : double
+    + mettreAJour(donnees : Lieu)
+    + appliquerSource(donnees : Lieu) : boolean
+    + corriger(nom, description, type, siteWeb, photo, adresse)
+    + masquer(masque : boolean)
+  }
+  class LieuBasilic <<Entity>>
+  class LieuDataTourisme <<Entity>>
+  enum TypeLieu {
+    MUSEE
+    MONUMENT
+    LIEU_EXPOSITION
+    THEATRE
+    CINEMA
+    BIBLIOTHEQUE
+    AUTRE
+  }
+  class Importance <<utilitaire>> {
+    + {static} de(lieu : Lieu) : int
+    + {static} sql(alias : String) : String
+  }
+}
+
+package geographie {
+  class Adresse <<Embeddable>> {
+    - rue : String
+    - codePostal : String
+    - latitude : double
+    - longitude : double
+  }
+  class Commune <<Entity>> {
+    - codeInsee : String
+    - nom : String
+  }
+  class Departement <<Entity>> {
+    - code : String
+    - nom : String
+  }
+  class Region <<Entity>> {
+    - code : String
+    - nom : String
+  }
+}
+
+package circuits {
+  class Circuit <<Entity>> {
+    - id : String
+    - nom : String
+    - description : String
+    - codePartage : String
+    - distanceKm : double
+    - dureeMinutes : int
+    + ajouterEtape(lieu : Lieu, dureeVisiteMin : int)
+    + retirerEtape(position : int)
+    + reordonner(position : int, nouvellePosition : int)
+    + recalculer()
+    + estValide() : boolean
+    + retirerLieuxMasques()
+  }
+  class EtapeCircuit <<Entity>> {
+    - numOrdre : int
+    - dureeVisiteMin : int
+  }
+}
+
+package recherche {
+  class FiltreRecherche {
+    - types : List<TypeLieu>
+    - codeDepartment : String
+    - label : String
+    - texte : String
+  }
+  class Bbox {
+    - latMin : Double
+    - latMax : Double
+    - lonMin : Double
+    - lonMax : Double
+    + contient(lat : double, lon : double) : Boolean
+  }
+}
+
+Lieu <|-- LieuBasilic
+Lieu <|-- LieuDataTourisme
+Lieu --> "0..1" TypeLieu : type
+Lieu *-- "0..1" Adresse : adresse
+Importance ..> Lieu : calcule le score
+Adresse --> "0..1" Commune : commune
+Commune --> "0..1" Departement : departement
+Departement --> "0..1" Region : region
+Circuit *-- "*" EtapeCircuit : etapes
+Circuit --> "0..1" Commune : communeDepart
+EtapeCircuit --> "1" Lieu : lieu
+FiltreRecherche --> "*" TypeLieu : types
+
+note bottom of LieuDataTourisme
+  Une sous-classe (et une table) par source :
+  la source se déduit de la sous-classe.
+  doublonDe : id du lieu Basilic doublé
+  (lieu DataTourisme retiré de la carte).
+end note
+@enduml

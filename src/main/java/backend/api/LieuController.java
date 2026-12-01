@@ -74,16 +74,21 @@ public class LieuController {
     }
 
     /**
-     * GET /api/lieux/{id} : 404 si inconnu.
+     * GET /api/lieux/{id} : 404 si inconnu ou masqué par l'administrateur.
+     * Un doublon DataTourisme renvoie le lieu Basilic qu'il double (les liens partagés avant le dédoublonnage marchent encore),
+     * complété par ses doublons (description, site, sources).
      * Les id DataTourisme sont des URL : le front les encode (%2F), voir ConfigurationWeb.
      */
     @GetMapping("/{id}")
     public LieuDto selectionner(@PathVariable String id) {
         Lieu lieu = service.selectionner(id);
-        if (lieu == null) {
+        if (lieu != null && lieu.getDoublonDe() != null) {
+            lieu = service.selectionner(lieu.getDoublonDe());
+        }
+        if (lieu == null || lieu.estMasque()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "lieu inconnu : " + id);
         }
-        return LieuDto.de(lieu);
+        return LieuDto.de(lieu, service.doublons(lieu.getId()));
     }
 
     private static FiltreRecherche filtre(String texte, List<TypeLieu> types, String codeDepartement, String label) {

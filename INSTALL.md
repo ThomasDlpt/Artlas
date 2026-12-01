@@ -21,3 +21,15 @@
    ```
    
 
+
+---
+
+## 3. Configuration secrète
+
+`src/main/resources/application-secret.properties` (non versionné) contient :
+```properties
+datatourisme.api-key=...
+spring.datasource.password=...
+# mot de passe de la page /admin ; sans lui, l'administration reste fermée
+artlas.admin.mot-de-passe=...
+```

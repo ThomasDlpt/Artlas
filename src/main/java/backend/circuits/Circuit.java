@@ -135,6 +135,14 @@ public class Circuit {
         recalculer();
     }
 
+    /** Retire les étapes dont le lieu est masqué par l'administrateur (circuit partagé). */
+    public void retirerLieuxMasques() {
+        if (etapes.removeIf(e -> e.getLieu().estMasque())) {
+            renumeroter();
+            recalculer();
+        }
+    }
+
     /**
      * Déplace l'étape de la position {@code position} vers {@code nouvellePosition} (de 1 à n).
      */

@@ -1,0 +1,27 @@
+@startuml sequence_recherche_filtre_errone
+' §4.1 scénario exceptionnel 1 : département inconnu, aucun appel au serveur
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+title Rechercher des lieux avec un filtre erroné
+
+actor Utilisateur
+participant "PanneauFiltres" as Filtres
+participant "Interface web\n(useLieux)" as UI
+participant "FiltreRecherche.js" as Filtre
+participant "LieuApi" as API
+
+Utilisateur -> Filtres : saisit un département inconnu
+Filtres -> Filtre : departementValide(departements, saisie)
+Filtre --> Filtres : faux
+Filtres -> Utilisateur : « Ce département n'existe pas. »\n+ départements proches, bouton « Voir les lieux » désactivé
+UI -> Filtre : estValide(filtre, departements)
+Filtre --> UI : faux
+UI -> UI : vide les résultats,\nn'appelle pas le serveur
+UI -> Utilisateur : liste : « Le département saisi n'existe pas »
+
+note over API
+  Aucun appel à LieuApi :
+  la base n'est pas sollicitée.
+end note
+@enduml

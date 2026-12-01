@@ -59,10 +59,15 @@ public class CircuitService {
         return circuitRepo.save(circuit);
     }
 
-    /** Circuit partagé, null si le code est inconnu. */
+    /** Circuit partagé, null si le code est inconnu. Les lieux masqués par l'administrateur en sont retirés. */
     @Transactional(readOnly = true)
     public Circuit chargerParCode(String codePartage) {
-        return circuitRepo.trouverParCodePartage(codePartage);
+        Circuit circuit = circuitRepo.trouverParCodePartage(codePartage);
+        if (circuit != null) {
+            // transaction en lecture seule : le retrait n'est jamais écrit en base, le lieu revient s'il est réaffiché
+            circuit.retirerLieuxMasques();
+        }
+        return circuit;
     }
 
     private void remplirEtapes(Circuit circuit, List<EtapeDemandee> etapes) {
@@ -76,7 +81,7 @@ public class CircuitService {
         List<EtapeDemandee> triees = etapes.stream().sorted(Comparator.comparingInt(EtapeDemandee::numOrdre)).toList();
         for (EtapeDemandee e : triees) {
             Lieu lieu = lieuRepo.trouverParId(e.idLieu());
-            if (lieu == null) {
+            if (lieu == null || lieu.estMasque()) {
                 throw new IllegalArgumentException("lieu inconnu : " + e.idLieu());
             }
             circuit.ajouterEtape(lieu, e.dureeVisiteMin());

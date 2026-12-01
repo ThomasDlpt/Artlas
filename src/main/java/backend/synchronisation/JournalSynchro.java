@@ -14,6 +14,8 @@ public class JournalSynchro {
     private Source source;
     private LocalDateTime dateSynchro;
     private int nbAjouts;
+    @Column(nullable = false, columnDefinition = "integer default 0") // colonne ajoutée à une table déjà remplie
+    private int nbMisesAJour;
     private int nbRejets;
     private int nbLignesLues;
     @Enumerated(EnumType.STRING)
@@ -30,6 +32,7 @@ public class JournalSynchro {
         Source source,
         LocalDateTime dateSynchro,
         int nbAjouts,
+        int nbMisesAJour,
         int nbRejets,
         int nbLignesLues,
         StatutSynchro statut,
@@ -39,6 +42,7 @@ public class JournalSynchro {
         this.source = source;
         this.dateSynchro = dateSynchro;
         this.nbAjouts = nbAjouts;
+        this.nbMisesAJour = nbMisesAJour;
         this.nbRejets = nbRejets;
         this.nbLignesLues = nbLignesLues;
         this.statut = statut;
@@ -59,6 +63,10 @@ public class JournalSynchro {
 
     public int getNbAjouts(){
         return nbAjouts;
+    }
+
+    public int getNbMisesAJour(){
+        return nbMisesAJour;
     }
 
     public int getNbRejets(){

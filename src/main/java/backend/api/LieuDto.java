@@ -1,6 +1,7 @@
 package backend.api;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import backend.geographie.Adresse;
@@ -28,7 +29,8 @@ public record LieuDto(
         LocalDate dateMiseAJour,
         AdresseDto adresse,
         List<SourceDto> source,
-        int importance) { // la carte garde le plus important quand des marqueurs se chevauchent (voir Importance)
+        int importance, // la carte garde le plus important quand des marqueurs se chevauchent (voir Importance)
+        boolean masque) { // seule l'administration voit des lieux masqués
 
     public record AdresseDto(String rue, String codePostal, double latitude, double longitude, CommuneDto commune) {
         static AdresseDto de(Adresse a) {
@@ -59,18 +61,41 @@ public record LieuDto(
     }
 
     public static LieuDto de(Lieu lieu) {
-        Source source = lieu instanceof LieuDataTourisme ? Source.DATATOURISME : Source.BASILIC;
+        return de(lieu, List.of());
+    }
+
+    /**
+     * Fiche d'un lieu complétée par ses doublons d'une autre source : leur description et leur site comblent les champs vides
+     * (sauf si l'administrateur a corrigé le lieu : il a pu les vider exprès), et chaque source est citée.
+     */
+    public static LieuDto de(Lieu lieu, List<Lieu> doublons) {
+        String description = lieu.getDescription();
+        String siteWeb = lieu.getSiteWeb();
+        List<SourceDto> sources = new ArrayList<>(List.of(source(lieu)));
+        for (Lieu d : doublons) {
+            if (!lieu.estCorrige()) {
+                if (description == null) description = d.getDescription();
+                if (siteWeb == null) siteWeb = d.getSiteWeb();
+            }
+            sources.add(source(d));
+        }
         return new LieuDto(
                 lieu.getId(),
                 lieu.getNom(),
-                lieu.getDescription(),
+                description,
                 lieu.getType(),
-                lieu.getSiteWeb(),
+                siteWeb,
                 lieu.getPhoto(),
                 List.copyOf(lieu.getLabels()),
                 lieu.getDateMiseAJour(),
                 AdresseDto.de(lieu.getAdresse()),
-                List.of(new SourceDto(source, lieu.getId(), lieu.getDateMiseAJour())),
-                Importance.de(lieu));
+                List.copyOf(sources),
+                Importance.de(lieu),
+                lieu.estMasque());
+    }
+
+    private static SourceDto source(Lieu lieu) {
+        Source source = lieu instanceof LieuDataTourisme ? Source.DATATOURISME : Source.BASILIC;
+        return new SourceDto(source, lieu.getId(), lieu.getDateMiseAJour());
     }
 }

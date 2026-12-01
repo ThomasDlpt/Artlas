@@ -2,6 +2,8 @@ package backend;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.net.URI;
@@ -18,6 +20,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import backend.accesdonnees.CircuitRepository;
@@ -31,7 +34,10 @@ import backend.geographie.Commune;
 import backend.geographie.Departement;
 import backend.geographie.Region;
 import backend.lieu.LieuBasilic;
+import backend.lieu.LieuDataTourisme;
+import backend.synchronisation.DedoublonnageLieux;
 import backend.lieu.TypeLieu;
+import backend.synchronisation.EnrichissementWikidata;
 import backend.synchronisation.ImporteurBasilic;
 import backend.synchronisation.ImporteurDataTourisme;
 
@@ -44,7 +50,8 @@ import backend.synchronisation.ImporteurDataTourisme;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.datasource.url=jdbc:h2:mem:artlas-test;DB_CLOSE_DELAY=-1",
-    "spring.jpa.hibernate.ddl-auto=create-drop"
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "artlas.admin.mot-de-passe=secret-test"
 })
 @AutoConfigureMockMvc
 class ArtlasApplicationTest {
@@ -53,6 +60,8 @@ class ArtlasApplicationTest {
     private ImporteurBasilic importeurBasilic;
     @MockBean
     private ImporteurDataTourisme importeurDataTourisme;
+    @MockBean // sinon la synchro du démarrage interroge le vrai Wikidata
+    private EnrichissementWikidata enrichissementWikidata;
 
     @Autowired
     private MockMvc mvc;
@@ -66,6 +75,8 @@ class ArtlasApplicationTest {
     private CommuneRepository communeRepo;
     @Autowired
     private DepartementRepository departementRepo;
+    @Autowired
+    private DedoublonnageLieux dedoublonnage;
 
     @AfterEach
     void nettoyer() {
@@ -95,6 +106,45 @@ class ArtlasApplicationTest {
 
         assertEquals(200, reponse.statusCode(), reponse.body());
         assertTrue(reponse.body().contains("\"id\":\"" + id + "\""), reponse.body());
+    }
+
+    @Test
+    void admin_jetonObligatoire_correctionValidee_etLieuMasqueDisparaitDuPublic() throws Exception {
+        Commune rennes = communeRepo.renvoieOuCreeCommune("35238", "Rennes");
+        lieuRepo.save(lieu("m1", "Musée de Bretagne", rennes, 48.1046, -1.6735));
+
+        mvc.perform(get("/api/admin/synchronisations")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/synchronisations").header("Authorization", "Bearer invente")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/admin/connexion").contentType(MediaType.APPLICATION_JSON).content("{\"motDePasse\":\"faux\"}"))
+            .andExpect(status().isUnauthorized());
+
+        String session = mvc.perform(post("/api/admin/connexion").contentType(MediaType.APPLICATION_JSON).content("{\"motDePasse\":\"secret-test\"}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String auth = "Bearer " + com.jayway.jsonpath.JsonPath.read(session, "$.jeton");
+
+        // un lien javascript: deviendrait un lien piégé sur la fiche
+        mvc.perform(put("/api/admin/lieux/m1").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nom\":\"Musée\",\"siteWeb\":\"javascript:alert(1)\",\"adresse\":{\"commune\":{\"nom\":\"Rennes\"}}}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/admin/lieux/m1").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nom\":\"Musée de Bretagne (corrigé)\",\"type\":\"MUSEE\",\"siteWeb\":\"https://musee-bretagne.fr\","
+                    + "\"adresse\":{\"rue\":\"10 cours des Alliés\",\"codePostal\":\"35000\",\"commune\":{\"nom\":\"Rennes\"}}}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nom").value("Musée de Bretagne (corrigé)"))
+            .andExpect(jsonPath("$.adresse.rue").value("10 cours des Alliés"));
+
+        mvc.perform(put("/api/admin/lieux/m1/visibilite").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content("{\"masque\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.masque").value(true));
+
+        mvc.perform(get("/api/lieux/m1")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/lieux/zone").param("latMin", "48").param("latMax", "48.2").param("lonMin", "-1.8").param("lonMax", "-1.5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+
+        mvc.perform(post("/api/admin/deconnexion").header("Authorization", auth)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/synchronisations").header("Authorization", auth)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -180,6 +230,31 @@ class ArtlasApplicationTest {
         assertNull(circuitRepo.trouverParCodePartage(circuit.getCodePartage()));
         // déjà supprimé : rien à faire
         assertFalse(circuitRepo.supprimer(circuit));
+    }
+
+    @Test
+    void doublonDataTourisme_disparaitDeLaCarte_etSaFicheMeneAuLieuBasilicComplete() throws Exception {
+        Commune rennes = communeRepo.renvoieOuCreeCommune("35238", "Rennes");
+        lieuRepo.save(lieu("PA00090694", "Parlement de Bretagne", rennes, 48.1123, -1.6787));
+        lieuRepo.save(new LieuDataTourisme("dt1", "Le Parlement de Bretagne", "Siège du parlement de 1655 à 1790.", TypeLieu.MONUMENT,
+            "https://parlement-bretagne.fr", null, null, LocalDate.now(), new Adresse(null, "35000", rennes, 48.1150, -1.6800)));
+
+        assertEquals(1, dedoublonnage.dedoublonner());
+
+        mvc.perform(get("/api/lieux/zone").param("latMin", "48").param("latMax", "48.2").param("lonMin", "-1.8").param("lonMax", "-1.5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value("PA00090694"));
+        mvc.perform(get("/api/lieux/selection").param("latMin", "48").param("latMax", "48.2").param("lonMin", "-1.8").param("lonMax", "-1.5").param("zoom", "9"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1));
+        // un ancien lien vers la fiche DataTourisme mène à la fiche Basilic, complétée et créditée
+        mvc.perform(get("/api/lieux/dt1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value("PA00090694"))
+            .andExpect(jsonPath("$.description").value("Siège du parlement de 1655 à 1790."))
+            .andExpect(jsonPath("$.siteWeb").value("https://parlement-bretagne.fr"))
+            .andExpect(jsonPath("$.source.length()").value(2));
     }
 
     private static LieuBasilic lieu(String id, String nom, Commune commune, double lat, double lon) {

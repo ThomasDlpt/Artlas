@@ -2,6 +2,7 @@ package backend.accesdonnees;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface CommuneRepository extends JpaRepository<Commune, String> {
+
+    List<Commune> findByNomIgnoreCase(String nom);
 
     default Commune trouverParCodeInsee(String codeInsee){
         if (codeInsee == null){

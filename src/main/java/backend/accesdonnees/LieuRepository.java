@@ -44,9 +44,18 @@ public interface LieuRepository extends JpaRepository<Lieu, String>{
     }
 
     // la zone est filtrée en SQL : charger toute la table à chaque déplacement de la carte prenait plus d'une minute
-    @Query("select l from Lieu l where l.adresse.latitude between :latMin and :latMax and l.adresse.longitude between :lonMin and :lonMax")
+    // les lieux masqués par l'administrateur et les doublons d'un lieu Basilic n'apparaissent pas sur la carte
+    @Query("select l from Lieu l where l.masque = false and l.doublonDe is null and l.adresse.latitude between :latMin and :latMax and l.adresse.longitude between :lonMin and :lonMax")
     List<Lieu> trouverEntre(@Param("latMin") double latMin, @Param("latMax") double latMax,
                             @Param("lonMin") double lonMin, @Param("lonMax") double lonMax);
+
+    /** Lieux DataTourisme reconnus comme doublons de ce lieu Basilic (DedoublonnageLieux). */
+    List<Lieu> findByDoublonDe(String id);
+
+    /** Administration : id des lieux (masqués compris) dont le nom contient le motif (MotifTexte), les noms courts d'abord. */
+    @Query(value = "select id from (select id, nom from lieu_basilic union all select id, nom from lieu_datatourisme) l"
+            + " where l.nom ~ :motif order by length(l.nom), l.nom limit :max", nativeQuery = true)
+    List<String> idsParNom(@Param("motif") String motif, @Param("max") int max);
 
     default List<Lieu> trouverDansZone(Bbox zone, FiltreRecherche filtre){
         return trouverEntre(zone.getLatMin(), zone.getLatMax(), zone.getLonMin(), zone.getLonMax()).stream()
