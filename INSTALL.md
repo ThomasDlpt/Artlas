@@ -40,6 +40,9 @@ datatourisme.api-key=...
 artlas.admin.mot-de-passe=...
 ```
 
+> **Mot de passe de la base :** `DB_PASSWORD` (`.env`) et `spring.datasource.password` doivent être identiques, sinon le backend plante au démarrage.
+> PostgreSQL ne retient le mot de passe qu'à la première création de la base : changer `DB_PASSWORD` ensuite n'a aucun effet. Il faut alors soit remettre l'ancien mot de passe, soit recréer la base avec `docker compose down -v` (⚠ efface toutes les données) puis `docker compose up -d`.
+
 ---
 
 ## 4. Lancer l'application
