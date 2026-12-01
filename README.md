@@ -1,6 +1,8 @@
 # Artlas
 ```Application web cartographique pour la découverte et la valorisation du patrimoine culturel (musées, galeries, monuments).```
 
+**Installer et lancer l'application : voir [INSTALL.md](INSTALL.md).**
+
 ## OBJECTIF DU PROJET
 
 ```
